@@ -1,0 +1,85 @@
+// Prisma schema for Leave Management System
+// PostgreSQL Database with Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User roles enumeration
+enum Role {
+  STAFF
+  LEAD
+  MANAGER
+}
+
+// Leave request status enumeration
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// User model - represents all employees in the system
+model User {
+  id         String   @id @default(uuid())
+  name       String
+  email      String   @unique
+  password   String
+  role       Role     @default(STAFF)
+  department String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  leaveRequests    LeaveRequest[]   @relation("UserLeaveRequests")
+  approvedRequests  LeaveRequest[]   @relation("ApprovedByUser")
+  leaveQuotas       LeaveQuota[]
+
+  @@map("users")
+}
+
+// LeaveRequest model - represents leave applications
+model LeaveRequest {
+  id            String      @id @default(uuid())
+  startDate     DateTime
+  endDate       DateTime
+  reason        String
+  status        LeaveStatus @default(PENDING)
+  approvalNotes String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Foreign keys
+  userId    String
+  user      User   @relation("UserLeaveRequests", fields: [userId], references: [id])
+  approvedById String?
+  approvedBy   User?   @relation("ApprovedByUser", fields: [approvedById], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("leave_requests")
+}
+
+// LeaveQuota model - tracks annual leave allocation per employee
+model LeaveQuota {
+  id         String   @id @default(uuid())
+  totalQuota Int      @default(12) // Annual leave days
+  usedQuota  Int      @default(0)
+  year       Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Foreign key
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([userId, year])
+  @@index([userId])
+  @@map("leave_quotas")
+}
